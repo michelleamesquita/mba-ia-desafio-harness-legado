@@ -1,0 +1,11 @@
+#!/bin/sh
+# Pre-commit do Balcão: roda os gates antes de cada commit e bloqueia se algum falhar.
+# Inclui tipos (G1, tsc) e lint (G2, eslint), além de testes, camadas, código morto e as regras próprias.
+# É ativado pelo `npm run up` (git config core.hooksPath .githooks). Detalhe em docs/gates.md.
+cd "$(git rev-parse --show-toplevel)" || exit 1
+
+if ! node scripts/gates.mjs; then
+  echo ""
+  echo "[pre-commit] commit bloqueado: corrija as violações acima (ou rode 'npm run gates')."
+  exit 1
+fi
