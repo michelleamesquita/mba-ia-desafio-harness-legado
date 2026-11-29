@@ -8,6 +8,7 @@ O Balcão é a central de chamados: o cliente abre um chamado, o worker o classi
 - Gates (G1 a G13, nunca param na primeira falha): `npm run gates`. Só algumas: `npm run gates -- --only G1,G2`.
 - Exemplo de violação de regra própria: `npm run gates:exemplo -- G11` (também G12 e G13).
 - Testes da API: `npm test` dentro de `api/`. Caixa-preta: `API_URL=<endereço da API da cópia> npm test` dentro de `blackbox/`.
+- Instalar dependências: só `npm ci` (nunca `npm install` nem `npm uninstall`: reescrevem o lockfile). O `npm run up` já faz isso.
 - O hook de pre-commit roda os gates (tipos e lint inclusos) e é ativado pelo `npm run up`. Nunca use `--no-verify`.
 
 ## Cada cópia é isolada
