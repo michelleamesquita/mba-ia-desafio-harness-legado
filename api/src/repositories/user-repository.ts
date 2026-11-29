@@ -1,7 +1,7 @@
-import { User } from '@prisma/client'
+import { User } from '../domain/ticket'
 import { prisma } from './prisma'
 
-export type NewUser = {
+type NewUser = {
   name: string
   email: string
   passwordHash: string
@@ -14,7 +14,7 @@ export interface UserRepository {
   create(data: NewUser): Promise<User>
 }
 
-export class PrismaUserRepository implements UserRepository {
+class PrismaUserRepository implements UserRepository {
   findById(id: string) {
     return prisma.user.findUnique({ where: { id } })
   }
@@ -28,4 +28,4 @@ export class PrismaUserRepository implements UserRepository {
   }
 }
 
-export const userRepository = new PrismaUserRepository()
+export const userRepository: UserRepository = new PrismaUserRepository()

@@ -4,6 +4,7 @@ import { getCurrentUser } from '../api/auth'
 import { listTickets, TicketPage } from '../api/tickets'
 import StatusBadge from '../components/StatusBadge'
 import { formatDate } from '../utils/format'
+import { errorMessage } from '../utils/errors'
 
 export default function TicketsPage() {
   const user = getCurrentUser()
@@ -15,7 +16,7 @@ export default function TicketsPage() {
   useEffect(() => {
     listTickets(status, page)
       .then(setData)
-      .catch((err) => setError(err.message))
+      .catch((err) => setError(errorMessage(err)))
   }, [status, page])
 
   const totalPages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1
