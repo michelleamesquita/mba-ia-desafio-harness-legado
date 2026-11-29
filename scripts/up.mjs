@@ -20,6 +20,12 @@ import {
   sleep,
 } from './lib/instance.mjs'
 
+// Estas variáveis são da cópia: vêm do api/.env gerado ou são definidas aqui, nunca do shell de quem chamou
+// (um DATABASE_URL esquecido no terminal já levou a API de uma cópia para o banco de outra).
+for (const key of ['DATABASE_URL', 'DATABASE_URL_TEST', 'PORT', 'UPLOAD_DIR', 'WEB_ORIGIN', 'WEB_PORT', 'VITE_API_URL', 'DB_PORT', 'DB_NAME']) {
+  delete process.env[key]
+}
+
 const { project, dbName } = identity()
 const API_DIR = path.join(ROOT, 'api')
 const WEB_DIR = path.join(ROOT, 'web')
