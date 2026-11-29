@@ -136,17 +136,39 @@ export async function pickPort(preferred, fallbackStart, taken) {
 
 // ---------- docker ----------
 
+// O Docker pode ter mais de um daemon (Docker Desktop, Colima...) e o contexto padrão muda sozinho.
+// A subida grava o contexto que usou e a descida volta a ele, senão derrubaria o daemon errado.
+let dockerContext = ''
+
+export function useDockerContext(context) {
+  dockerContext = context || ''
+}
+
+export function currentDockerContext() {
+  const result = spawnSync('docker', ['context', 'show'], { encoding: 'utf8', stdio: 'pipe' })
+  return result.status === 0 ? result.stdout.trim() : ''
+}
+
+function dockerEnv() {
+  return dockerContext ? { DOCKER_CONTEXT: dockerContext } : {}
+}
+
 export function compose(project, args, env = {}, options = {}) {
   return spawnSync('docker', ['compose', '-p', project, '-f', path.join(ROOT, 'docker-compose.yml'), ...args], {
     cwd: ROOT,
     // DB_PORT/DB_NAME de fora nunca valem: só os que o chamador passa.
-    env: { ...process.env, DB_PORT: undefined, DB_NAME: undefined, ...env },
+    env: { ...process.env, DB_PORT: undefined, DB_NAME: undefined, ...dockerEnv(), ...env },
     encoding: 'utf8',
     stdio: options.inherit ? 'inherit' : 'pipe',
   })
 }
 
-export function dockerAvailable() {
-  const result = spawnSync('docker', ['info'], { encoding: 'utf8', stdio: 'pipe' })
-  return result.status === 0
+export function dockerAvailable(context = dockerContext) {
+  const env = context ? { ...process.env, DOCKER_CONTEXT: context } : process.env
+  return spawnSync('docker', ['info'], { encoding: 'utf8', stdio: 'pipe', env }).status === 0
+}
+
+export function containerIds(project) {
+  const result = compose(project, ['ps', '-a', '-q'])
+  return result.status === 0 ? result.stdout.split('\n').filter(Boolean) : []
 }

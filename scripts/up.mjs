@@ -10,6 +10,7 @@ import {
   SEED_ACCOUNTS,
   UPLOAD_DIR,
   compose,
+  currentDockerContext,
   dockerAvailable,
   identity,
   isAlive,
@@ -18,6 +19,7 @@ import {
   pickPort,
   saveState,
   sleep,
+  useDockerContext,
 } from './lib/instance.mjs'
 
 // Estas variáveis são da cópia: vêm do api/.env gerado ou são definidas aqui, nunca do shell de quem chamou
@@ -223,16 +225,21 @@ async function startServices(state, ports, apiEnv) {
 
 async function main() {
   if (Number(process.versions.node.split('.')[0]) < 22) fail('precisa de Node.js 22 ou superior')
-  if (!dockerAvailable()) {
-    fail('o Docker não está respondendo. Abra o Docker Desktop (macOS) ou inicie o serviço do Docker (Linux) e rode de novo.')
-  }
-
-  ensureDependencies()
-  installGitHook()
-
   const state = loadState()
   state.ports ??= {}
   state.pids ??= {}
+
+  // Prefere o daemon da subida anterior (o Postgres da cópia pode estar nele); senão, o contexto atual.
+  const context = state.dockerContext && dockerAvailable(state.dockerContext) ? state.dockerContext : currentDockerContext()
+  useDockerContext(context)
+  if (!dockerAvailable()) {
+    fail('o Docker não está respondendo. Abra o Docker Desktop (macOS) ou inicie o serviço do Docker (Linux) e rode de novo.')
+  }
+  state.dockerContext = context
+  log(`Docker: contexto ${context || 'padrão'}`)
+
+  ensureDependencies()
+  installGitHook()
   const ports = await choosePorts(state)
   const env = writeApiEnv(ports)
   fs.mkdirSync(UPLOAD_DIR, { recursive: true })
