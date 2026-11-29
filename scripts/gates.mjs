@@ -6,7 +6,8 @@
 //
 // Regras: G1 tipos | G2 lint | G3 testes | G4 http sem repositório/Prisma | G5 ambiente só em config/
 //         G6 serviço sem Express/http | G7 openai só em integrations/ | G8 web sem api/ | G9 sem ciclos
-//         G10 código morto | G11 sem supressão de erro | G12 sem endereço fixo (ver docs/gates.md)
+//         G10 código morto | G11 sem supressão de erro | G12 sem endereço fixo | G13 AGENTS.md não mente
+//         (G11, G12 e G13 são regras próprias; motivação e exemplos em docs/gates.md)
 import { spawn } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -29,6 +30,7 @@ const NAMES = {
   G10: 'código morto: arquivo, export e dependência sem uso (knip)',
   G11: 'sem comentário de supressão de erro (varredura)',
   G12: 'sem endereço fixo fora de config/ (varredura)',
+  G13: 'AGENTS.md: até 60 linhas, comandos e caminhos citados existem (varredura)',
 }
 
 function parseArgs() {
@@ -221,6 +223,74 @@ async function runScans() {
   return violations
 }
 
+// ---------- G13: a documentação para agentes não mente ----------
+
+const AGENTS_MAX_LINES = 60
+
+function findFiles(name) {
+  const found = []
+  const walk = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (['node_modules', '.git', '.balcao', 'dist'].includes(entry.name)) continue
+      const full = path.join(dir, entry.name)
+      if (entry.isDirectory()) walk(full)
+      else if (entry.name === name) found.push(full)
+    }
+  }
+  walk(ROOT)
+  return found
+}
+
+function npmScripts() {
+  const names = new Set()
+  for (const dir of ['.', 'api', 'web']) {
+    const file = path.join(ROOT, dir, 'package.json')
+    if (fs.existsSync(file)) Object.keys(JSON.parse(fs.readFileSync(file, 'utf8')).scripts || {}).forEach((n) => names.add(n))
+  }
+  return names
+}
+
+async function runDocs() {
+  const violations = []
+  const scripts = npmScripts()
+  const agentsFiles = findFiles('AGENTS.md')
+  const rootAgents = path.join(ROOT, 'AGENTS.md')
+
+  if (!fs.existsSync(rootAgents)) violations.push({ id: 'G13', file: 'AGENTS.md', detail: 'não existe na raiz' })
+  const claude = path.join(ROOT, 'CLAUDE.md')
+  if (fs.existsSync(claude) && !/AGENTS\.md/.test(fs.readFileSync(claude, 'utf8'))) {
+    violations.push({ id: 'G13', file: 'CLAUDE.md', detail: 'precisa apontar para o AGENTS.md' })
+  }
+
+  for (const file of agentsFiles) {
+    const name = rel(file)
+    const text = fs.readFileSync(file, 'utf8')
+    const lines = text.split('\n')
+    const total = lines.length - (text.endsWith('\n') ? 1 : 0)
+    if (file === rootAgents && total > AGENTS_MAX_LINES) {
+      violations.push({ id: 'G13', file: name, detail: `tem ${total} linhas (máximo ${AGENTS_MAX_LINES}): mova o detalhe para docs/` })
+    }
+    lines.forEach((line, index) => {
+      for (const [, span] of line.matchAll(/`([^`]+)`/g)) {
+        const cited = [...span.matchAll(/\bnpm run ([a-z][\w:-]*)/g), ...span.matchAll(/\bnpm (test|start)\b/g)]
+        for (const match of cited) {
+          if (!scripts.has(match[1])) {
+            violations.push({ id: 'G13', file: name, detail: `linha ${index + 1}: script npm inexistente: ${match[1]}` })
+          }
+        }
+        for (const word of span.split(/\s+/)) {
+          const candidate = word.replace(/[,;.]+$/, '').replace(/:\d+$/, '')
+          if (!/^[\w.@-]+(\/[\w.@-]+)+\/?$/.test(candidate) || candidate.startsWith('@')) continue
+          if (!fs.existsSync(path.join(ROOT, candidate))) {
+            violations.push({ id: 'G13', file: name, detail: `linha ${index + 1}: caminho inexistente: ${candidate}` })
+          }
+        }
+      }
+    })
+  }
+  return violations
+}
+
 // ---------- orquestração ----------
 
 const TOOLS = [
@@ -230,6 +300,7 @@ const TOOLS = [
   { ids: ['G4', 'G6', 'G7', 'G8', 'G9'], run: runArchitecture },
   { ids: ['G10'], run: runDeadCode },
   { ids: ['G11', 'G12'], run: runScans },
+  { ids: ['G13'], run: runDocs },
 ]
 
 const only = parseArgs()

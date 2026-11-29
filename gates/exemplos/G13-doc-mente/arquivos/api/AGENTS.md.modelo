@@ -1,0 +1,4 @@
+# Exemplo de documentação que mente
+
+Para migrar o banco rode `npm run comando-que-nao-existe`.
+O serviço de relatórios fica em `api/src/services/relatorio-inexistente.ts`.
